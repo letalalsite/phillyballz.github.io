@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Tartes, Le Philly BALLz</title>
+<meta name="robots" content="noindex">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Source+Serif+4:wght@400;700&display=swap">
+<style>
+:root{--paper:#e8e7e2;--ink:#161616;--spot:#1b3fae}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--paper);color:var(--ink);font:17px/1.4 "Source Serif 4",Georgia,serif;display:flex;justify-content:center}
+main{width:100%;max-width:720px;height:100dvh;display:flex;flex-direction:column;gap:10px;padding:12px 14px 14px}
+header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px double var(--ink);padding-bottom:6px}
+h1{font:900 27px/1.1 "Playfair Display",Georgia,serif;margin:0}
+a{color:var(--spot);padding:8px 0}
+.choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+button{font:700 17px "Source Serif 4",Georgia,serif;min-height:46px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+#go{background:var(--spot);border-color:var(--spot);color:#fff}#go:disabled{background:none;color:var(--ink);border-color:#a9a8a3;cursor:default}
+:focus-visible{outline:3px solid var(--spot);outline-offset:2px}
+.score{display:flex;justify-content:space-between;font-size:17px}.score b{font:900 24px "Playfair Display",Georgia,serif}
+canvas{flex:1;min-height:0;width:100%;display:block;border:2px solid var(--ink);touch-action:none;cursor:crosshair}
+#dit{text-align:center;min-height:1.4em;margin:0}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Lancer de tartes</h1><a href="./">Le journal</a></header>
+<div class="choix" role="group" aria-label="Choix de la cible">
+<button data-c="meneur" aria-pressed="true">Le meneur</button>
+<button data-c="coach" aria-pressed="false">Le coach</button>
+</div>
+<div class="score"><span>Points <b id="pts">0</b></span><span>Temps <b id="tps">30</b></span><span>Record <b id="rec">0</b></span></div>
+<canvas id="c" tabindex="0" aria-label="Terrain de jeu. Touche l'écran pour lancer, ou vise avec les flèches et lance avec espace."></canvas>
+<p id="dit" aria-live="polite">Touche l'écran pour lancer une tarte</p>
+<button id="go">Jouer 30 secondes</button>
+</main>
+<script>
+const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),INK='#161616',PAPER='#e8e7e2',SPOT='#1b3fae',CREME='#fffdf4';
+const MOTS={
+meneur:['on se connaît depuis longtemps','je voulais calmer la situation','je souris parce que je suis poli','1/8 à trois points mais bonne ambiance','on en rigolera dans le vestiaire'],
+coach:['je garde le même plan','temps mort dans deux minutes','il rentre bientôt promis','on a bien défendu la première tarte','le duo marche à l’entraînement']};
+const J={cible:'meneur',joue:false,fin:0,pts:0,suite:0,W:0,H:0,x:0,y:0,r:0,bas:0,tartes:[],taches:[],mur:[],bulle:'',bulleT:0,coup:0,vise:null,ph:Math.random()*9,dernier:0};
+const lire=()=>{try{return JSON.parse(localStorage.tartes||'{}')}catch{return{}}};
+const record=()=>$('rec').textContent=lire()[J.cible]||0;
+function taille(){const d=Math.min(devicePixelRatio||1,2),b=cv.getBoundingClientRect();J.W=cv.clientWidth;J.H=cv.clientHeight;cv.width=J.W*d;cv.height=J.H*d;g.setTransform(d,0,0,d,0,0);J.r=Math.min(J.W*.17,J.H*.17,82);J.vise=null}
+new ResizeObserver(taille).observe(cv);
+function lancer(x,y){const n=performance.now();if(n-J.dernier<220)return;J.dernier=n;J.tartes.push({x0:J.W/2+(x-J.W/2)*.2,y0:J.H+30,x,y,t:0})}
+cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();J.vise=null;lancer(e.clientX-b.left-cv.clientLeft,e.clientY-b.top-cv.clientTop)});
+cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[e.key];J.vise=J.vise||[J.W/2,J.H*.42];
+if(k){J.vise=[Math.max(0,Math.min(J.W,J.vise[0]+k[0])),Math.max(0,Math.min(J.H,J.vise[1]+k[1]))];e.preventDefault()}
+else if(e.key===' '){lancer(...J.vise);e.preventDefault()}});
+const tache=(x,y,r)=>({x,y,r,b:Array.from({length:9},(_,i)=>[i/9*6.28+Math.random()*.4,.65+Math.random()*.6]),g:Array.from({length:3},()=>[(Math.random()-.5)*1.3,.5+Math.random()*.9]),t:0});
+function arrive(p){const dx=p.x-J.x,dy=p.y-J.y,d=Math.hypot(dx,dy);
+if(d<J.r*1.12){J.taches.push(tache(dx,dy,J.r*.42));if(J.taches.length>9)J.taches.shift();J.coup=1;
+const m=MOTS[J.cible];let n;do n=m[Math.random()*m.length|0];while(n===J.bulle);J.bulle=n;J.bulleT=1.7;
+if(J.joue){J.suite++;const pl=d<J.r*.45,v=(pl?2:1)*Math.min(3,1+(J.suite/4|0));J.pts+=v;$('pts').textContent=J.pts;$('dit').textContent=(pl?'En pleine face, ':'Touché, ')+'+'+v+(J.suite>=4?', série de '+J.suite:'')}else $('dit').textContent='Touché'}
+else{J.mur.push(tache(p.x,p.y,J.r*.34));if(J.mur.length>10)J.mur.shift();J.suite=0;$('dit').textContent='Raté'}}
+function dTache(s){g.fillStyle=CREME;g.strokeStyle=INK;g.lineWidth=2;
+for(const[a,l]of s.g){const h=s.r*l*Math.min(1,s.t*.9);g.beginPath();g.roundRect(s.x+a*s.r*.6-s.r*.11,s.y,s.r*.22,s.r*.6+h,s.r*.11);g.fill();g.stroke()}
+g.beginPath();s.b.forEach(([a,l],i)=>{const[a2,l2]=s.b[(i+1)%9],x=s.x+Math.cos(a)*l*s.r,y=s.y+Math.sin(a)*l*s.r,am=(a+(i==8?a2+6.28:a2))/2;
+i||g.moveTo(x,y);g.quadraticCurveTo(s.x+Math.cos(am)*s.r*1.35,s.y+Math.sin(am)*s.r*1.35,s.x+Math.cos(a2)*l2*s.r,s.y+Math.sin(a2)*l2*s.r)});g.closePath();g.fill();g.stroke()}
+function tarte(x,y,r,a){g.save();g.translate(x,y);g.rotate(a);g.lineWidth=2;g.strokeStyle=INK;g.fillStyle='#b98a4e';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.stroke();
+g.fillStyle=CREME;g.beginPath();for(let i=0;i<8;i++){const q=i/8*6.28;g.moveTo(Math.cos(q)*r*.5+r*.34,Math.sin(q)*r*.5);g.arc(Math.cos(q)*r*.5,Math.sin(q)*r*.5,r*.34,0,7)}g.fill();g.beginPath();g.arc(0,0,r*.5,0,7);g.fill();g.fillStyle=SPOT;g.beginPath();g.arc(0,0,r*.16,0,7);g.fill();g.restore()}
+function perso(){const r=J.r,c=J.coup;g.save();g.translate(J.x,J.y);g.rotate(Math.sin(c*14)*c*.16);g.lineWidth=3;g.strokeStyle=INK;g.lineJoin='round';
+// corps
+g.fillStyle=J.cible==='meneur'?SPOT:'#8d8c87';g.beginPath();g.moveTo(-r*.42,r*.85);g.quadraticCurveTo(-r*1.15,r*1,-r*1.2,r*1.75);g.lineTo(-r*1.2,r*4);g.lineTo(r*1.2,r*4);g.lineTo(r*1.2,r*1.75);g.quadraticCurveTo(r*1.15,r*1,r*.42,r*.85);g.closePath();g.fill();g.stroke();
+if(J.cible==='meneur'){g.fillStyle=PAPER;g.font=`900 ${r*.8}px "Playfair Display",Georgia,serif`;g.textAlign='center';g.fillText('1/8',0,r*2.15);
+g.fillStyle='#d9772f';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.stroke();g.beginPath();g.moveTo(0,-r);g.lineTo(0,r);g.moveTo(-r,0);g.lineTo(r,0);g.stroke();
+g.beginPath();g.arc(-r*1.35,0,r*.85,-.72,.72);g.stroke();g.beginPath();g.arc(r*1.35,0,r*.85,Math.PI-.72,Math.PI+.72);g.stroke();
+g.fillStyle=PAPER;g.beginPath();g.roundRect(-r*.94,-r*.66,r*1.88,r*.26,4);g.fill();g.stroke()}
+else{g.strokeStyle=PAPER;g.beginPath();g.moveTo(-r*.25,r*1);g.lineTo(0,r*1.7);g.lineTo(r*.25,r*1);g.stroke();g.strokeStyle=INK;g.fillStyle=PAPER;g.beginPath();g.arc(0,r*1.8,r*.17,0,7);g.fill();g.stroke();
+g.fillStyle='#fff';g.beginPath();g.roundRect(-r*.98,-r*.9,r*1.96,r*1.85,8);g.fill();g.stroke();
+g.strokeStyle='#a9a8a3';g.lineWidth=2;g.beginPath();g.arc(0,-r*.9,r*.5,0,Math.PI);g.moveTo(-r*.98,r*.62);g.lineTo(r*.98,r*.62);g.stroke();
+g.strokeStyle=SPOT;g.lineWidth=3;g.beginPath();g.moveTo(-r*.8,-r*.72);g.lineTo(-r*.6,-r*.52);g.moveTo(-r*.6,-r*.72);g.lineTo(-r*.8,-r*.52);g.stroke();g.beginPath();g.arc(r*.7,-r*.62,r*.11,0,7);g.stroke();g.strokeStyle=INK}
+// visage
+g.lineWidth=3;g.fillStyle='#fff';for(const s of[-1,1]){g.beginPath();g.ellipse(s*r*.34,-r*.1,r*.2,c>.3?r*.05:r*.25,0,0,7);g.fill();g.stroke();if(c<=.3){g.fillStyle=INK;g.beginPath();g.arc(s*r*.34+Math.sin(J.ph)*r*.07,-r*.06,r*.08,0,7);g.fill();g.fillStyle='#fff'}}
+g.beginPath();if(c>.3){g.ellipse(0,r*.46,r*.18,r*.2,0,0,7);g.fillStyle=INK;g.fill()}else if(J.cible==='meneur'){g.arc(0,r*.22,r*.46,.15,Math.PI-.15);g.closePath();g.fill();g.stroke()}else{g.moveTo(-r*.3,r*.42);g.quadraticCurveTo(0,r*.32,r*.3,r*.42);g.stroke()}
+J.taches.forEach(dTache);g.restore()}
+function bulle(){if(J.bulleT<=0)return;g.font='700 17px "Source Serif 4",Georgia,serif';g.textAlign='center';const w=Math.min(J.W-20,g.measureText(J.bulle).width+28),y=Math.max(12,J.y-J.r*1.25-46),x=Math.max(w/2+8,Math.min(J.W-w/2-8,J.x));
+g.fillStyle='#fff';g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.roundRect(x-w/2,y,w,38,6);g.fill();g.stroke();g.fillStyle=INK;g.fillText(J.bulle,x,y+25,w-16)}
+let av=performance.now();
+function boucle(n){const dt=Math.min(.05,(n-av)/1000);av=n;const{W,H}=J;
+const reste=J.joue?Math.max(0,(J.fin-n)/1000):30,v=J.joue?1+(30-reste)/22:.7;
+if(J.joue){$('tps').textContent=Math.ceil(reste);if(!reste)fini()}
+J.ph+=dt*v*1.35;const am=Math.max(0,W/2-J.r*1.25);J.x=W/2+am*Math.sin(J.ph)*Math.cos(J.ph*.37);
+const veut=J.joue&&Math.sin(J.ph*1.7)>.8?J.r*1.5:0;J.bas+=(veut-J.bas)*Math.min(1,dt*8);J.y=H*.42+J.bas+Math.sin(J.ph*3)*5;
+J.coup=Math.max(0,J.coup-dt*1.8);J.bulleT-=dt;for(const s of[...J.taches,...J.mur])s.t+=dt;
+g.fillStyle=PAPER;g.fillRect(0,0,W,H);
+// gradins
+g.fillStyle='#d5d5d0';for(let y=0;y<H*.6;y+=34)for(let x=(y/34%2)*17;x<W+20;x+=34){g.beginPath();g.arc(x,y+14,9,0,7);g.fill()}
+J.mur.forEach(dTache);perso();
+// table de marque
+const ty=H*.42+J.r*2.15;g.fillStyle=INK;g.fillRect(0,ty,W,H-ty);g.fillStyle=PAPER;g.font='900 21px "Playfair Display",Georgia,serif';g.textAlign='center';g.fillText('Le Philly BALLz',W/2,ty+34);
+g.fillRect(0,ty+52,W,2);
+for(const p of J.tartes){p.t+=dt/.42;const k=Math.min(1,p.t),x=p.x0+(p.x-p.x0)*k,y=p.y0+(p.y-p.y0)*k-Math.sin(k*Math.PI)*H*.1;tarte(x,y,J.r*(.85-.4*k),p.t*7);if(p.t>=1)arrive(p)}
+J.tartes=J.tartes.filter(p=>p.t<1);bulle();
+if(J.vise){g.strokeStyle=SPOT;g.lineWidth=3;g.beginPath();g.arc(J.vise[0],J.vise[1],16,0,7);g.moveTo(J.vise[0]-24,J.vise[1]);g.lineTo(J.vise[0]+24,J.vise[1]);g.moveTo(J.vise[0],J.vise[1]-24);g.lineTo(J.vise[0],J.vise[1]+24);g.stroke()}
+requestAnimationFrame(boucle)}
+function propre(){J.taches=[];J.mur=[];J.tartes=[];J.bulleT=0;J.suite=0}
+function fini(){J.joue=false;$('tps').textContent=0;$('go').disabled=false;$('go').textContent='Rejouer';const o=lire(),bat=J.pts>(o[J.cible]||0);
+if(bat){o[J.cible]=J.pts;try{localStorage.tartes=JSON.stringify(o)}catch{}$('rec').textContent=J.pts}
+$('dit').textContent=J.pts+' points'+(bat?', nouveau record':'');document.querySelectorAll('[data-c]').forEach(b=>b.disabled=false)}
+$('go').onclick=()=>{propre();J.pts=0;$('pts').textContent=0;J.joue=true;J.fin=performance.now()+30000;$('go').disabled=true;$('go').textContent='C’est parti';$('dit').textContent='Vise la tête';document.querySelectorAll('[data-c]').forEach(b=>b.disabled=true);cv.focus({preventScroll:true})};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{J.cible=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));propre();record();$('dit').textContent='Touche l’écran pour lancer une tarte'});
+record();requestAnimationFrame(boucle);
+</script>
+</body>
+</html>

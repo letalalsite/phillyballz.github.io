@@ -299,5 +299,9 @@ document.querySelectorAll('.ad button').forEach(b=>b.addEventListener('click',as
 }));
 }
 </script>
+<script id="tartes">
+/* À GARDER : page cachée, 5 touches rapides sur la couverture ouvrent tartes.html */
+{let n=0,t;const c=document.querySelector('figure img');c.style.touchAction='manipulation';c.addEventListener('click',()=>{clearTimeout(t);t=setTimeout(()=>n=0,1500);if(++n===5)location.href='tartes.html'})}
+</script>
 </body>
 </html>
