@@ -40,8 +40,8 @@ canvas{flex:1;min-height:0;width:100%;display:block;border:2px solid var(--ink);
 <script>
 const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),INK='#161616',PAPER='#e8e7e2',SPOT='#1b3fae',CREME='#fffdf4';
 const MOTS={
-meneur:['on se connaît depuis longtemps','je voulais calmer la situation','je souris parce que je suis poli','1/8 à trois points mais bonne ambiance','on en rigolera dans le vestiaire'],
-coach:['je garde le même plan','temps mort dans deux minutes','il rentre bientôt promis','on a bien défendu la première tarte','le duo marche à l’entraînement']};
+meneur:['on se connaît depuis longtemps','je voulais calmer la situation','je souris parce que je suis poli','1/8 à trois points mais bonne ambiance','on en rigolera dans le vestiaire','tristan suce sale hateur','hahahahah'],
+coach:['je garde le même plan','temps mort dans deux minutes','il rentre bientôt promis','on a bien défendu la première tarte','le duo marche à l’entraînement','got get a bucket nword']};
 // Images perso : ajoute meneur.png ou coach.png dans le dépôt, à côté de ce fichier. Sans image, le jeu dessine la mascotte.
 const IMG={};for(const c of['meneur','coach']){const i=new Image();i.onload=()=>IMG[c]=i;i.src=c+'.png'}
 const J={cible:'meneur',joue:false,fin:0,pts:0,suite:0,W:0,H:0,x:0,y:0,r:0,bas:0,tartes:[],taches:[],mur:[],bulle:'',bulleT:0,coup:0,vise:null,ph:Math.random()*9,dernier:0};
