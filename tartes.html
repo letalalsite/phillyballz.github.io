@@ -15,13 +15,16 @@ main{width:100%;max-width:720px;height:100dvh;display:flex;flex-direction:column
 header{display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:3px double var(--ink);padding-bottom:6px}
 h1{font:900 27px/1.1 "Playfair Display",Georgia,serif;margin:0}
 a{color:var(--spot);padding:8px 0}
-.choix{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.choix{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 button{font:700 17px "Source Serif 4",Georgia,serif;min-height:46px;border:2px solid var(--ink);background:none;color:var(--ink);cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
 #go{background:var(--spot);border-color:var(--spot);color:#fff}#go:disabled{background:none;color:var(--ink);border-color:#a9a8a3;cursor:default}
 :focus-visible{outline:3px solid var(--spot);outline-offset:2px}
 .score{display:flex;justify-content:space-between;font-size:17px}.score b{font:900 24px "Playfair Display",Georgia,serif}
 canvas{flex:1;min-height:0;width:100%;display:block;border:2px solid var(--ink);touch-action:none;cursor:crosshair}
+#stop{position:fixed;inset:0;background:#000;z-index:9}#stop[hidden],#stop [hidden]{display:none}
+#stop video,#stop canvas{position:absolute;inset:0;width:100%;height:100%;min-height:0;border:0;object-fit:contain}
+#stop button{position:absolute;right:14px;top:14px;background:var(--paper);padding:0 18px}
 #dit{text-align:center;min-height:1.4em;margin:0}
 </style>
 </head>
@@ -31,20 +34,26 @@ canvas{flex:1;min-height:0;width:100%;display:block;border:2px solid var(--ink);
 <div class="choix" role="group" aria-label="Choix de la cible">
 <button data-c="meneur" aria-pressed="true">Le meneur</button>
 <button data-c="coach" aria-pressed="false">Le coach</button>
+<button data-c="roi" aria-pressed="false">Le roi</button>
 </div>
 <div class="score"><span>Points <b id="pts">0</b></span><span>Temps <b id="tps">30</b></span><span>Record <b id="rec">0</b></span></div>
 <canvas id="c" tabindex="0" aria-label="Terrain de jeu. Touche l'écran pour lancer, ou vise avec les flèches et lance avec espace."></canvas>
 <p id="dit" aria-live="polite">Touche l'écran pour lancer une tarte</p>
 <button id="go">Jouer 30 secondes</button>
 </main>
+<div id="stop" role="dialog" aria-modal="true" aria-label="Tu as touché le roi" hidden><canvas id="c2"></canvas><video id="film" playsinline preload="none"></video><button id="ferme">Fermer</button></div>
 <script>
-const $=i=>document.getElementById(i),cv=$('c'),g=cv.getContext('2d'),INK='#161616',PAPER='#e8e7e2',SPOT='#1b3fae',CREME='#fffdf4';
+const $=i=>document.getElementById(i),cv=$('c'),g1=cv.getContext('2d'),INK='#161616',PAPER='#e8e7e2',SPOT='#1b3fae',CREME='#fffdf4';
+let g=g1;
 const MOTS={
+roi:['vise mieux que ça','j’ai même pas bougé','touche pas à la couronne','il t’en reste combien'],
 meneur:['on se connaît depuis longtemps','je voulais calmer la situation','je souris parce que je suis poli','1/8 à trois points mais bonne ambiance','on en rigolera dans le vestiaire','tristan suce sale hateur','hahahahah'],
 coach:['je garde le même plan','temps mort dans deux minutes','il rentre bientôt promis','on a bien défendu la première tarte','le duo marche à l’entraînement','got get a bucket nword']};
-// Images perso : ajoute meneur.png ou coach.png dans le dépôt, à côté de ce fichier. Sans image, le jeu dessine la mascotte.
-const IMG={};for(const c of['meneur','coach']){const i=new Image();i.onload=()=>IMG[c]=i;i.src=c+'.png'}
-const J={cible:'meneur',joue:false,fin:0,pts:0,suite:0,W:0,H:0,x:0,y:0,r:0,bas:0,tartes:[],taches:[],mur:[],bulle:'',bulleT:0,coup:0,vise:null,ph:Math.random()*9,dernier:0};
+// Images perso : ajoute meneur.png, coach.png ou roi.png dans le dépôt, à côté de ce fichier. Sans image, le jeu dessine la mascotte.
+const IMG={};for(const c of['meneur','coach','roi']){const i=new Image();i.onload=()=>IMG[c]=i;i.src=c+'.png'}
+// Vidéo du roi : ajoute roi.mp4 (25 Mo maximum) au même endroit. Sans vidéo, le jeu joue sa propre animation.
+const film=$('film');let filmOk=false,ac=null,sons=[];film.oncanplay=()=>filmOk=true;film.onerror=()=>filmOk=false;
+const J={stop:0,cible:'meneur',joue:false,fin:0,pts:0,suite:0,W:0,H:0,x:0,y:0,r:0,bas:0,tartes:[],taches:[],mur:[],bulle:'',bulleT:0,coup:0,vise:null,ph:Math.random()*9,dernier:0};
 const lire=()=>{try{return JSON.parse(localStorage.tartes||'{}')}catch{return{}}};
 const record=()=>$('rec').textContent=lire()[J.cible]||0;
 function taille(){const d=Math.min(devicePixelRatio||1,2),b=cv.getBoundingClientRect();J.W=cv.clientWidth;J.H=cv.clientHeight;cv.width=J.W*d;cv.height=J.H*d;g.setTransform(d,0,0,d,0,0);J.r=Math.min(J.W*.17,J.H*.17,82);J.vise=null}
@@ -55,9 +64,23 @@ cv.addEventListener('keydown',e=>{const k={ArrowLeft:[-24,0],ArrowRight:[24,0],A
 if(k){J.vise=[Math.max(0,Math.min(J.W,J.vise[0]+k[0])),Math.max(0,Math.min(J.H,J.vise[1]+k[1]))];e.preventDefault()}
 else if(e.key===' '){lancer(...J.vise);e.preventDefault()}});
 const tache=(x,y,r)=>({x,y,r,b:Array.from({length:9},(_,i)=>[i/9*6.28+Math.random()*.4,.65+Math.random()*.6]),g:Array.from({length:3},()=>[(Math.random()-.5)*1.3,.5+Math.random()*.9]),t:0});
+function parle(){const m=MOTS[J.cible];let n;do n=m[Math.random()*m.length|0];while(n===J.bulle&&m.length>1);J.bulle=n;J.bulleT=1.7}
+// Le navigateur exige un geste avant de laisser sortir du son, donc on prépare tout au clic sur « Le roi » ou « Jouer ».
+function prepare(){if(J.cible!=='roi')return;try{ac=ac||new AudioContext();ac.resume()}catch{}
+if(!film.src){film.src='roi.mp4';film.preload='auto'}film.volume=1;film.muted=false;const q=film.play();if(q)q.catch(()=>{});film.pause()}
+function sirene(){if(!ac)return;const t=ac.currentTime,v=ac.createGain();v.gain.value=.5;v.connect(ac.destination);sons=[v];
+const note=(f,a,d,w)=>{const o=ac.createOscillator(),e=ac.createGain();o.type=w;o.frequency.value=f;e.gain.setValueAtTime(0,t+a);e.gain.linearRampToValueAtTime(.5,t+a+.02);e.gain.setValueAtTime(.5,t+a+d-.05);e.gain.linearRampToValueAtTime(0,t+a+d);o.connect(e).connect(v);o.start(t+a);o.stop(t+a+d)};
+[[392,0,.16],[392,.18,.16],[392,.36,.16],[523,.54,.5],[466,1.06,.24],[523,1.32,.9]].forEach(([f,a,d])=>{note(f,a,d,'sawtooth');note(f/2,a,d,'square')});note(150,2.4,1.5,'sawtooth');note(154,2.4,1.5,'square')}
+function secours(){if(!J.stop)return;J.stop=performance.now();film.hidden=true;sirene()}
+function arret(){J.stop=performance.now();J.joue=false;J.tartes=[];$('stop').hidden=false;$('ferme').focus();
+if(filmOk){film.hidden=false;film.currentTime=0;film.volume=1;film.muted=false;film.play().catch(secours)}else secours()}
+function reprend(){if(!J.stop)return;J.stop=0;film.pause();sons.forEach(v=>v.disconnect());sons=[];$('stop').hidden=true;g=g1;propre();fini();$('dit').textContent='Partie finie, t’as touché le roi';$('go').focus()}
+film.onended=reprend;$('ferme').onclick=reprend;addEventListener('keydown',e=>{if(e.key==='Escape')reprend()});
 function arrive(p){const dx=p.x-J.x,dy=p.y-J.y,d=Math.hypot(dx,dy);
+if(J.cible==='roi'){if(d<J.r*1.12)return arret();const pres=d<J.r*2;if(Math.random()<.5)parle();J.mur.push(tache(p.x,p.y,J.r*.34));if(J.mur.length>10)J.mur.shift();
+if(J.joue&&pres){J.pts++;$('pts').textContent=J.pts}$('dit').textContent=pres?'Frôlé'+(J.joue?', +1':''):'Trop loin';return}
 if(d<J.r*1.12){J.taches.push(tache(dx,dy,J.r*.42));if(J.taches.length>9)J.taches.shift();J.coup=1;
-const m=MOTS[J.cible];let n;do n=m[Math.random()*m.length|0];while(n===J.bulle);J.bulle=n;J.bulleT=1.7;
+parle();
 if(J.joue){J.suite++;const pl=d<J.r*.45,v=(pl?2:1)*Math.min(3,1+(J.suite/4|0));J.pts+=v;$('pts').textContent=J.pts;$('dit').textContent=(pl?'En pleine face, ':'Touché, ')+'+'+v+(J.suite>=4?', série de '+J.suite:'')}else $('dit').textContent='Touché'}
 else{J.mur.push(tache(p.x,p.y,J.r*.34));if(J.mur.length>10)J.mur.shift();J.suite=0;$('dit').textContent='Raté'}}
 function dTache(s){g.fillStyle=CREME;g.strokeStyle=INK;g.lineWidth=2;
@@ -69,12 +92,15 @@ g.fillStyle=CREME;g.beginPath();for(let i=0;i<8;i++){const q=i/8*6.28;g.moveTo(M
 function perso(){const r=J.r,c=J.coup;g.save();g.translate(J.x,J.y);g.rotate(Math.sin(c*14)*c*.16);g.lineWidth=3;g.strokeStyle=INK;g.lineJoin='round';
 const im=IMG[J.cible];
 // corps
-g.fillStyle=J.cible==='meneur'?SPOT:'#8d8c87';g.beginPath();g.moveTo(-r*.42,r*.85);g.quadraticCurveTo(-r*1.15,r*1,-r*1.2,r*1.75);g.lineTo(-r*1.2,r*4);g.lineTo(r*1.2,r*4);g.lineTo(r*1.2,r*1.75);g.quadraticCurveTo(r*1.15,r*1,r*.42,r*.85);g.closePath();g.fill();g.stroke();
+g.fillStyle={meneur:SPOT,coach:'#8d8c87',roi:'#6b1f2e'}[J.cible];g.beginPath();g.moveTo(-r*.42,r*.85);g.quadraticCurveTo(-r*1.15,r*1,-r*1.2,r*1.75);g.lineTo(-r*1.2,r*4);g.lineTo(r*1.2,r*4);g.lineTo(r*1.2,r*1.75);g.quadraticCurveTo(r*1.15,r*1,r*.42,r*.85);g.closePath();g.fill();g.stroke();
 if(J.cible==='meneur'){g.fillStyle=PAPER;g.font=`900 ${r*.8}px "Playfair Display",Georgia,serif`;g.textAlign='center';g.fillText('1/8',0,r*2.15);
 if(!im){
 g.fillStyle='#d9772f';g.beginPath();g.arc(0,0,r,0,7);g.fill();g.stroke();g.beginPath();g.moveTo(0,-r);g.lineTo(0,r);g.moveTo(-r,0);g.lineTo(r,0);g.stroke();
 g.beginPath();g.arc(-r*1.35,0,r*.85,-.72,.72);g.stroke();g.beginPath();g.arc(r*1.35,0,r*.85,Math.PI-.72,Math.PI+.72);g.stroke();
 g.fillStyle=PAPER;g.beginPath();g.roundRect(-r*.94,-r*.66,r*1.88,r*.26,4);g.fill();g.stroke()}}
+else if(J.cible==='roi'){g.fillStyle=PAPER;g.beginPath();g.ellipse(0,r*1.08,r*.85,r*.27,0,0,7);g.fill();g.stroke();g.fillStyle=INK;for(const q of[-.55,-.2,.2,.55]){g.beginPath();g.ellipse(q*r,r*1.16,r*.04,r*.09,0,0,7);g.fill()}
+if(!im){g.fillStyle='#e0ac2b';g.beginPath();g.moveTo(-r*.85,r*.9);g.lineTo(-r*1.02,-r*.55);g.lineTo(-r*.5,-r*.3);g.lineTo(0,-r*1.02);g.lineTo(r*.5,-r*.3);g.lineTo(r*1.02,-r*.55);g.lineTo(r*.85,r*.9);g.closePath();g.fill();g.stroke();
+g.beginPath();g.moveTo(-r*.87,r*.7);g.lineTo(r*.87,r*.7);g.stroke();g.fillStyle=SPOT;for(const[q,z]of[[-1.02,-.58],[0,-1.05],[1.02,-.58]]){g.beginPath();g.arc(q*r,z*r,r*.12,0,7);g.fill();g.stroke()}}}
 else{g.strokeStyle=PAPER;g.beginPath();g.moveTo(-r*.25,r*1);g.lineTo(0,r*1.7);g.lineTo(r*.25,r*1);g.stroke();g.strokeStyle=INK;g.fillStyle=PAPER;g.beginPath();g.arc(0,r*1.8,r*.17,0,7);g.fill();g.stroke();
 if(!im){g.fillStyle='#fff';g.beginPath();g.roundRect(-r*.98,-r*.9,r*1.96,r*1.85,8);g.fill();g.stroke();
 g.strokeStyle='#a9a8a3';g.lineWidth=2;g.beginPath();g.arc(0,-r*.9,r*.5,0,Math.PI);g.moveTo(-r*.98,r*.62);g.lineTo(r*.98,r*.62);g.stroke();
@@ -82,12 +108,18 @@ g.strokeStyle=SPOT;g.lineWidth=3;g.beginPath();g.moveTo(-r*.8,-r*.72);g.lineTo(-
 if(im){const k=r*2.3/Math.max(im.width,im.height),w=im.width*k,q=im.height*k;g.drawImage(im,-w/2,-q/2,w,q)}
 // visage
 else{g.lineWidth=3;g.fillStyle='#fff';for(const s of[-1,1]){g.beginPath();g.ellipse(s*r*.34,-r*.1,r*.2,c>.3?r*.05:r*.25,0,0,7);g.fill();g.stroke();if(c<=.3){g.fillStyle=INK;g.beginPath();g.arc(s*r*.34+Math.sin(J.ph)*r*.07,-r*.06,r*.08,0,7);g.fill();g.fillStyle='#fff'}}
-g.beginPath();if(c>.3){g.ellipse(0,r*.46,r*.18,r*.2,0,0,7);g.fillStyle=INK;g.fill()}else if(J.cible==='meneur'){g.arc(0,r*.22,r*.46,.15,Math.PI-.15);g.closePath();g.fill();g.stroke()}else{g.moveTo(-r*.3,r*.42);g.quadraticCurveTo(0,r*.32,r*.3,r*.42);g.stroke()}}
+g.beginPath();if(c>.3){g.ellipse(0,r*.46,r*.18,r*.2,0,0,7);g.fillStyle=INK;g.fill()}else if(J.cible==='meneur'){g.arc(0,r*.22,r*.46,.15,Math.PI-.15);g.closePath();g.fill();g.stroke()}else if(J.cible==='roi'){g.moveTo(-r*.26,r*.4);g.quadraticCurveTo(r*.05,r*.52,r*.3,r*.3);g.stroke()}else{g.moveTo(-r*.3,r*.42);g.quadraticCurveTo(0,r*.32,r*.3,r*.42);g.stroke()}}
 J.taches.forEach(dTache);g.restore()}
 function bulle(){if(J.bulleT<=0)return;g.font='700 17px "Source Serif 4",Georgia,serif';g.textAlign='center';const w=Math.min(J.W-20,g.measureText(J.bulle).width+28),y=Math.max(12,J.y-J.r*1.25-46),x=Math.max(w/2+8,Math.min(J.W-w/2-8,J.x));
 g.fillStyle='#fff';g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.roundRect(x-w/2,y,w,38,6);g.fill();g.stroke();g.fillStyle=INK;g.fillText(J.bulle,x,y+25,w-16)}
 let av=performance.now();
-function boucle(n){const dt=Math.min(.05,(n-av)/1000);av=n;const{W,H}=J;
+const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function scene(n){if(!film.hidden)return;const s=Math.max(0,(n-J.stop)/1000),c=$('c2'),W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio||1,2);if(s>4.3)return reprend();
+if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
+g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle=PAPER;g.fillRect(0,0,W,H);g.fillStyle='#d5d5d0';const u=calme?0:s*.25;for(let i=0;i<24;i++){g.beginPath();g.moveTo(W/2,H*.5);g.arc(W/2,H*.5,W+H,i/24*6.28+u,(i+.5)/24*6.28+u);g.fill()}
+const r0=J.r,k=Math.min(1,s/.5),sec=!calme&&s>2.4&&s<3.9?Math.sin(n/18)*6:0;J.r=Math.min(W*.3,H*.22)*(.25+.75*k);J.x=W/2+sec;J.y=H*.55;J.coup=0;perso();J.r=r0;
+g.textAlign='center';g.fillStyle=INK;const f=Math.min(64,W*.115);g.font=`900 ${f}px "Playfair Display",Georgia,serif`;const ty=Math.max(64+f,H*.14);g.fillText('Fallait pas',W/2,ty);if(s>1.3)g.fillText('toucher le roi',W/2,ty+f*1.05);g=g1}
+function boucle(n){const dt=Math.min(.05,(n-av)/1000);av=n;if(J.stop){scene(n);requestAnimationFrame(boucle);return}const{W,H}=J;
 const reste=J.joue?Math.max(0,(J.fin-n)/1000):30,v=J.joue?1+(30-reste)/22:.7;
 if(J.joue){$('tps').textContent=Math.ceil(reste);if(!reste)fini()}
 J.ph+=dt*v*1.35;const am=Math.max(0,W/2-J.r*1.25);J.x=W/2+am*Math.sin(J.ph)*Math.cos(J.ph*.37);
@@ -108,8 +140,8 @@ function propre(){J.taches=[];J.mur=[];J.tartes=[];J.bulleT=0;J.suite=0}
 function fini(){J.joue=false;$('tps').textContent=0;$('go').disabled=false;$('go').textContent='Rejouer';const o=lire(),bat=J.pts>(o[J.cible]||0);
 if(bat){o[J.cible]=J.pts;try{localStorage.tartes=JSON.stringify(o)}catch{}$('rec').textContent=J.pts}
 $('dit').textContent=J.pts+' points'+(bat?', nouveau record':'');document.querySelectorAll('[data-c]').forEach(b=>b.disabled=false)}
-$('go').onclick=()=>{propre();J.pts=0;$('pts').textContent=0;J.joue=true;J.fin=performance.now()+30000;$('go').disabled=true;$('go').textContent='C’est parti';$('dit').textContent='Vise la tête';document.querySelectorAll('[data-c]').forEach(b=>b.disabled=true);cv.focus({preventScroll:true})};
-document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{J.cible=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));propre();record();$('dit').textContent='Touche l’écran pour lancer une tarte'});
+$('go').onclick=()=>{prepare();propre();J.pts=0;$('pts').textContent=0;J.joue=true;J.fin=performance.now()+30000;$('go').disabled=true;$('go').textContent='C’est parti';$('dit').textContent=J.cible==='roi'?'Frôle le roi sans le toucher':'Vise la tête';document.querySelectorAll('[data-c]').forEach(b=>b.disabled=true);cv.focus({preventScroll:true})};
+document.querySelectorAll('[data-c]').forEach(b=>b.onclick=()=>{J.cible=b.dataset.c;document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));prepare();propre();record();$('dit').textContent=J.cible==='roi'?'Frôle le roi sans le toucher':'Touche l’écran pour lancer une tarte'});
 record();requestAnimationFrame(boucle);
 </script>
 </body>
