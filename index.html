@@ -276,6 +276,16 @@ button{font:700 16px "Source Serif 4",Georgia,serif;min-height:44px;border:0;bac
 </footer>
 </main>
 </div>
+<script id="frais">
+/* À GARDER dans chaque édition, juste avant le script du calendrier : si l'hébergeur sert une ancienne copie, affiche la dernière édition du dépôt. */
+if(location.hostname==='raw.githack.com'&&location.pathname.includes('/main/')&&!window.__frais){
+window.__frais=1;const a=document.querySelector('.date').textContent+document.querySelector('main').textContent;
+fetch('https://raw.githubusercontent.com/letalalsite/phillyballz.github.io/main/index.html?t='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{
+if(!t.includes('<h1>Le Philly BALLz</h1>'))return;
+const d=new DOMParser().parseFromString(t,'text/html');
+if(d.querySelector('.date').textContent+d.querySelector('main').textContent!==a){document.open();document.write(t);document.close()}
+}).catch(()=>{})}
+</script>
 <script>
 {
 document.querySelectorAll('.shots').forEach(s=>s.innerHTML=Array.from({length:+s.dataset.total},(_,i)=>`<i class="${i<+s.dataset.made?'in':''}"></i>`).join(''));
