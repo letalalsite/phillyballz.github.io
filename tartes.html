@@ -91,6 +91,8 @@ function tarte(x,y,r,a){g.save();g.translate(x,y);g.rotate(a);g.lineWidth=2;g.st
 g.fillStyle=CREME;g.beginPath();for(let i=0;i<8;i++){const q=i/8*6.28;g.moveTo(Math.cos(q)*r*.5+r*.34,Math.sin(q)*r*.5);g.arc(Math.cos(q)*r*.5,Math.sin(q)*r*.5,r*.34,0,7)}g.fill();g.beginPath();g.arc(0,0,r*.5,0,7);g.fill();g.fillStyle=SPOT;g.beginPath();g.arc(0,0,r*.16,0,7);g.fill();g.restore()}
 function perso(){const r=J.r,c=J.coup;g.save();g.translate(J.x,J.y);g.rotate(Math.sin(c*14)*c*.16);g.lineWidth=3;g.strokeStyle=INK;g.lineJoin='round';
 const im=IMG[J.cible];
+// avec une image, le buste descend derrière la table de marque et aucun corps n'est dessiné
+if(im){const q=r*3.55,w=im.width/im.height*q;g.drawImage(im,-w/2,r*2.3-q,w,q)}else{
 // corps
 g.fillStyle={meneur:SPOT,coach:'#8d8c87',roi:'#6b1f2e'}[J.cible];g.beginPath();g.moveTo(-r*.42,r*.85);g.quadraticCurveTo(-r*1.15,r*1,-r*1.2,r*1.75);g.lineTo(-r*1.2,r*4);g.lineTo(r*1.2,r*4);g.lineTo(r*1.2,r*1.75);g.quadraticCurveTo(r*1.15,r*1,r*.42,r*.85);g.closePath();g.fill();g.stroke();
 if(J.cible==='meneur'){g.fillStyle=PAPER;g.font=`900 ${r*.8}px "Playfair Display",Georgia,serif`;g.textAlign='center';g.fillText('1/8',0,r*2.15);
@@ -105,11 +107,10 @@ else{g.strokeStyle=PAPER;g.beginPath();g.moveTo(-r*.25,r*1);g.lineTo(0,r*1.7);g.
 if(!im){g.fillStyle='#fff';g.beginPath();g.roundRect(-r*.98,-r*.9,r*1.96,r*1.85,8);g.fill();g.stroke();
 g.strokeStyle='#a9a8a3';g.lineWidth=2;g.beginPath();g.arc(0,-r*.9,r*.5,0,Math.PI);g.moveTo(-r*.98,r*.62);g.lineTo(r*.98,r*.62);g.stroke();
 g.strokeStyle=SPOT;g.lineWidth=3;g.beginPath();g.moveTo(-r*.8,-r*.72);g.lineTo(-r*.6,-r*.52);g.moveTo(-r*.6,-r*.72);g.lineTo(-r*.8,-r*.52);g.stroke();g.beginPath();g.arc(r*.7,-r*.62,r*.11,0,7);g.stroke();g.strokeStyle=INK}}
-if(im){const k=r*2.3/Math.max(im.width,im.height),w=im.width*k,q=im.height*k;g.drawImage(im,-w/2,-q/2,w,q)}
 // visage
-else{g.lineWidth=3;g.fillStyle='#fff';for(const s of[-1,1]){g.beginPath();g.ellipse(s*r*.34,-r*.1,r*.2,c>.3?r*.05:r*.25,0,0,7);g.fill();g.stroke();if(c<=.3){g.fillStyle=INK;g.beginPath();g.arc(s*r*.34+Math.sin(J.ph)*r*.07,-r*.06,r*.08,0,7);g.fill();g.fillStyle='#fff'}}
+{g.lineWidth=3;g.fillStyle='#fff';for(const s of[-1,1]){g.beginPath();g.ellipse(s*r*.34,-r*.1,r*.2,c>.3?r*.05:r*.25,0,0,7);g.fill();g.stroke();if(c<=.3){g.fillStyle=INK;g.beginPath();g.arc(s*r*.34+Math.sin(J.ph)*r*.07,-r*.06,r*.08,0,7);g.fill();g.fillStyle='#fff'}}
 g.beginPath();if(c>.3){g.ellipse(0,r*.46,r*.18,r*.2,0,0,7);g.fillStyle=INK;g.fill()}else if(J.cible==='meneur'){g.arc(0,r*.22,r*.46,.15,Math.PI-.15);g.closePath();g.fill();g.stroke()}else if(J.cible==='roi'){g.moveTo(-r*.26,r*.4);g.quadraticCurveTo(r*.05,r*.52,r*.3,r*.3);g.stroke()}else{g.moveTo(-r*.3,r*.42);g.quadraticCurveTo(0,r*.32,r*.3,r*.42);g.stroke()}}
-J.taches.forEach(dTache);g.restore()}
+}J.taches.forEach(dTache);g.restore()}
 function bulle(){if(J.bulleT<=0)return;g.font='700 17px "Source Serif 4",Georgia,serif';g.textAlign='center';const w=Math.min(J.W-20,g.measureText(J.bulle).width+28),y=Math.max(12,J.y-J.r*1.25-46),x=Math.max(w/2+8,Math.min(J.W-w/2-8,J.x));
 g.fillStyle='#fff';g.strokeStyle=INK;g.lineWidth=2;g.beginPath();g.roundRect(x-w/2,y,w,38,6);g.fill();g.stroke();g.fillStyle=INK;g.fillText(J.bulle,x,y+25,w-16)}
 let av=performance.now();
@@ -117,12 +118,12 @@ const calme=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function scene(n){if(!film.hidden)return;const s=Math.max(0,(n-J.stop)/1000),c=$('c2'),W=innerWidth,H=innerHeight,d=Math.min(devicePixelRatio||1,2);if(s>4.3)return reprend();
 if(c.width!==Math.round(W*d)||c.height!==Math.round(H*d)){c.width=Math.round(W*d);c.height=Math.round(H*d)}
 g=c.getContext('2d');g.setTransform(d,0,0,d,0,0);g.fillStyle=PAPER;g.fillRect(0,0,W,H);g.fillStyle='#d5d5d0';const u=calme?0:s*.25;for(let i=0;i<24;i++){g.beginPath();g.moveTo(W/2,H*.5);g.arc(W/2,H*.5,W+H,i/24*6.28+u,(i+.5)/24*6.28+u);g.fill()}
-const r0=J.r,k=Math.min(1,s/.5),sec=!calme&&s>2.4&&s<3.9?Math.sin(n/18)*6:0;J.r=Math.min(W*.3,H*.22)*(.25+.75*k);J.x=W/2+sec;J.y=H*.55;J.coup=0;perso();J.r=r0;
+const r0=J.r,k=Math.min(1,s/.5),sec=!calme&&s>2.4&&s<3.9?Math.sin(n/18)*6:0;J.r=Math.min(W*.3,H*.22)*(.25+.75*k);J.x=W/2+sec;J.y=H*.55;if(IMG.roi)J.y=H-J.r*2.25;J.coup=0;perso();J.r=r0;
 g.textAlign='center';g.fillStyle=INK;const f=Math.min(64,W*.115);g.font=`900 ${f}px "Playfair Display",Georgia,serif`;const ty=Math.max(64+f,H*.14);g.fillText('Fallait pas',W/2,ty);if(s>1.3)g.fillText('toucher le roi',W/2,ty+f*1.05);g=g1}
 function boucle(n){const dt=Math.min(.05,(n-av)/1000);av=n;if(J.stop){scene(n);requestAnimationFrame(boucle);return}const{W,H}=J;
 const reste=J.joue?Math.max(0,(J.fin-n)/1000):30,v=J.joue?1+(30-reste)/22:.7;
 if(J.joue){$('tps').textContent=Math.ceil(reste);if(!reste)fini()}
-J.ph+=dt*v*1.35;const am=Math.max(0,W/2-J.r*1.25);J.x=W/2+am*Math.sin(J.ph)*Math.cos(J.ph*.37);
+J.ph+=dt*v*1.35;const am=Math.max(W*.12,W/2-J.r*(IMG[J.cible]?1.75:1.25));J.x=W/2+am*Math.sin(J.ph)*Math.cos(J.ph*.37);
 const veut=J.joue&&Math.sin(J.ph*1.7)>.8?J.r*1.5:0;J.bas+=(veut-J.bas)*Math.min(1,dt*8);J.y=H*.42+J.bas+Math.sin(J.ph*3)*5;
 J.coup=Math.max(0,J.coup-dt*1.8);J.bulleT-=dt;for(const s of[...J.taches,...J.mur])s.t+=dt;
 g.fillStyle=PAPER;g.fillRect(0,0,W,H);
